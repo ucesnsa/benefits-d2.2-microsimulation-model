@@ -113,8 +113,8 @@ committed extract of them (`euromod_extstat.json`, with each file's sha256).
 | check | what it proves |
 |---|---|
 | `check_full_vs_shipped.py` | filled with the Spain, Italy, and Greece country blocks, the full view renders exactly what each country tool's Provider tab renders: 397 configurations per country (every service, three income profiles, three inequality-aversion settings, two reference reforms, two shocks), compared on the value, shock, and evidence panels, and the labels compared once |
-| `check_views.py` | for all 27 countries, the plain-language view's `calc()` and the full view's `renderProvider()`, two separate code paths, give the same headline (low, central, high), benefit-cost ratio, extra demand, and extra budget, and fill in the same running cost and staff default: 77 comparisons per country, 2,079 in all |
-| `mutate_views.py` | five defects, each planted in one view only, are each caught by `check_views.py` |
+| `check_views.py` | for all 27 countries, the plain-language view's `calc()` and the full view's `renderProvider()`, two separate code paths, give the same headline (low, central, high), benefit-cost ratio, extra demand, and extra budget, and fill in the same running cost and staff default: 99 comparisons per country, 2,673 in all, among them one with money handed out for every service and income profile |
+| `mutate_views.py` | seven defects, each planted in one view only, are each caught by `check_views.py` |
 
 ## Licence
 

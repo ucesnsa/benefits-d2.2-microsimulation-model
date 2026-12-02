@@ -872,6 +872,60 @@ window.addEventListener("load",function(){setTimeout(function(){
       "back to "+dflt+", extra running cost "+(budReset==null?"?":budReset.toFixed(2))
       +" (was "+(budDefault==null?"?":budDefault.toFixed(2))+" before the override)");
 
+    /* ---- Money handed out counts on both sides ----
+       A service that hands out cash, vouchers, or food enters the amount once. It joins the
+       running cost under the ratio, and it takes the place of the modelled income effect in
+       the cash floor, at face value times the same welfare weight. Every half is re-derived
+       from the block rather than read back from the page: the floor, the ratio, and the
+       budget, which must grow by the money per person on top of the unit cost. */
+    var pdEl=document.getElementById("p-paid");
+    var pdRow=function(re){var out=null;document.querySelectorAll("#p-value .row").forEach(function(r){
+      if(re.test(r.textContent))out=r;});return out;};
+    var pdNum=function(re){var r=pdRow(re),v=r?r.querySelector(".v"):null;return v?v.textContent:"";};
+    var pdBcr=function(){var m=pdNum(/Benefit-cost ratio/).match(/-?[0-9]+[.][0-9]+/);return m?parseFloat(m[0]):null;};
+    var pdProf=document.getElementById("p-prof").value, pdRef=document.getElementById("p-ref").value;
+    var pdBand=PROFILES[pdProf], pdDecW=DATA.deciles[pdRef][EPS.indexOf(parseFloat(document.getElementById("p-eps").value))];
+    var pdDec0=DATA.deciles[pdRef][0];
+    var pdSumW=pdBand.reduce(function(a,d){return a+pdDecW[d];},0), pdSum0=pdBand.reduce(function(a,d){return a+pdDec0[d];},0);
+    var pdKappa=pdSum0!==0?pdSumW/pdSum0:1;
+    var pdSvc=svc(), pdO=DATA.outcomes[pdSvc.name]||{convC:0,wbC:0};
+    var pdPeople=rcPeople(), pdCost=+document.getElementById("p-cost").value, pdUc=unitCostOf(pdSvc);
+    var PAID=Math.round(pdPeople*137.3)+11;           // never a round number
+    var budNoPaid=budget(), bcrNoPaid=pdBcr();
+    pdEl.value=String(PAID); pdEl.dispatchEvent(new Event("input",{bubbles:true}));
+    var pdFloor=parseInt(pdNum(/Cash-equivalent floor/).replace(/[^0-9]/g,""),10);
+    var pdFloorExp=Math.round(PAID*pdKappa);
+    var pdHeadExp=PAID*pdKappa+pdPeople*pdO.convC*pdKappa+pdPeople*pdO.wbC;
+    var pdBcrExp=pdHeadExp/(pdCost+PAID), pdBcrGot=pdBcr();
+    var budPaid=budget(), budRatioExp=(pdUc+PAID/pdPeople)/pdUc;
+    A("money_handed_out_counts_on_both_sides",
+      Math.abs(pdFloor-pdFloorExp)<=1
+      && pdBcrGot!=null && Math.abs(pdBcrGot-pdBcrExp)<=0.0051
+      && budNoPaid>0 && budPaid!=null && Math.abs(budPaid/budNoPaid-budRatioExp)<1e-9,
+      "handed out "+PAID+": floor "+pdFloor+" vs money x weight "+pdFloorExp+" (weight "+pdKappa.toFixed(4)
+      +"); ratio "+pdBcrGot+" vs "+pdBcrExp.toFixed(4)+" over running cost "+pdCost+" plus the money; budget x"
+      +(budNoPaid>0&&budPaid!=null?(budPaid/budNoPaid).toFixed(6):"?")+" vs x"+budRatioExp.toFixed(6));
+
+    /* ---- ...and is marked, exported, shared, and cleared ----
+       Figures resting on the provider's own money carry the dagger, the export names the
+       amount, a shared link carries it, and clearing the field puts every figure back. */
+    var pdHeadDag=(pdRow(/HEADLINE/)||document.createElement("i")).querySelectorAll(".v .usermark").length;
+    var pdX=document.getElementById("p-export").value;
+    if(window.__encodeState)window.__encodeState();
+    var pdSt=null;try{pdSt=JSON.parse(decodeURIComponent(escape(atob(location.hash.replace(/^#/,"")))));}catch(e){}
+    pdEl.value=""; pdEl.dispatchEvent(new Event("input",{bubbles:true}));
+    var pdHeadDag0=(pdRow(/HEADLINE/)||document.createElement("i")).querySelectorAll(".v .usermark").length;
+    var pdBack=pdBcr(), budBack=budget();
+    A("money_handed_out_is_marked_exported_and_shared",
+      pdHeadDag===1 && pdHeadDag0===0
+      && pdX.indexOf("Money or vouchers handed out: "+fmtGBP(PAID))>=0
+      && !!pdSt && pdSt.p && pdSt.p.pd===String(PAID)
+      && pdBack===bcrNoPaid && budBack===budNoPaid,
+      "dagger "+pdHeadDag+" -> "+pdHeadDag0+"; export names "+fmtGBP(PAID)+": "
+      +(pdX.indexOf("Money or vouchers handed out: "+fmtGBP(PAID))>=0)+"; link carries "
+      +(pdSt&&pdSt.p?pdSt.p.pd:"nothing")+"; cleared ratio "+pdBack+" vs "+bcrNoPaid);
+    if(window.__encodeState)window.__encodeState();
+
     /* ---- The BCR is a number at every cost a reader can enter ----
        A running cost of zero is legal, the field's own minimum being zero, and an
        unguarded divide reaches the row and the funding-case sentence as the literal

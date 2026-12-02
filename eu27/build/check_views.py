@@ -21,37 +21,40 @@ PROBE = r"""<pre id="__X" style="display:none"></pre><script>
  const num=s=>{const m=String(s).replace(/−/g,"-").match(/-?[0-9][0-9,]*(\.[0-9]+)?/g);return m?m.map(x=>+x.replace(/,/g,"")):[];};
  function load(cc,view){return new Promise(res=>{f.addEventListener("load",function h(){f.removeEventListener("load",h);setTimeout(res,150);});show(cc,view,false);});}
  const profs=["Lowest incomes (deciles 1-3)","Broad mix (all deciles)"], epss=["0","1","2"];
+ /* Money handed out: blank everywhere, and an amount that is not a round number at the standard
+    weight, so both sides of the transfer (cost and value) are compared in both views. */
+ const PAIDV="98765", pds=ep=>(ep==="1"?["",PAIDV]:[""]);
  for(const cc of ORDER){
   await load(cc,"full"); let d=f.contentDocument,w=f.contentWindow;
   w.addEventListener("error",e=>out.errors.push(cc+" full: "+e.message));
   const svs=[...d.querySelectorAll("#p-serv option")].map(o=>o.value);
   const ref=d.getElementById("p-ref").value;
   const full={};
-  for(const sv of svs)for(const pr of profs)for(const ep of epss){
+  for(const sv of svs)for(const pr of profs)for(const ep of epss)for(const pd of pds(ep)){
     const set=(i,v)=>{const e=d.getElementById(i);e.value=v;e.dispatchEvent(new w.Event("change",{bubbles:true}));};
-    set("p-serv",sv);set("p-prof",pr);set("p-eps",ep);
+    set("p-serv",sv);set("p-prof",pr);set("p-eps",ep);set("p-paid",pd);
     const rows=[...d.querySelectorAll("#p-value .row")];
     const head=num(rows.find(r=>/HEADLINE/.test(r.textContent)).querySelector(".v").textContent);
     const bcrT=rows.find(r=>/Benefit-cost ratio/.test(r.textContent)).querySelector(".v").textContent;
     const b=d.querySelector("[data-budget]"), x=d.querySelector("[data-extrac]");
-    full[sv+"|"+pr+"|"+ep]={head:head,bcr:bcrT==="n/a"?null:+bcrT,addC:+x.getAttribute("data-extrac"),budget:+b.getAttribute("data-budget"),cost:d.getElementById("p-cost").value,staff:d.getElementById("p-staff").value};
+    full[sv+"|"+pr+"|"+ep+"|"+pd]={head:head,bcr:bcrT.trim()==="n/a"?null:num(bcrT)[0],addC:+x.getAttribute("data-extrac"),budget:+b.getAttribute("data-budget"),cost:d.getElementById("p-cost").value,staff:d.getElementById("p-staff").value};
   }
   if(!svs.length)out.errors.push(cc+" full: no services");
   await load(cc,"lite"); d=f.contentDocument; w=f.contentWindow;
   if(typeof w.calc!=="function"){out.errors.push(cc+" lite: calc missing");continue;}
   /* The running cost each view fills in by itself, and the staff default, must agree too. */
   for(const sv of svs){const e=d.getElementById("f-svc");e.value=sv;e.dispatchEvent(new w.Event("change",{bubbles:true}));
-    const F=full[sv+"|"+profs[0]+"|"+epss[0]], lc=d.getElementById("f-cost").value, ls=d.getElementById("f-staff").value;
+    const F=full[sv+"|"+profs[0]+"|"+epss[0]+"|"], lc=d.getElementById("f-cost").value, ls=d.getElementById("f-staff").value;
     const ok=lc===F.cost&&ls===F.staff&&lc!=="";
     out.rows.push([cc,sv,"auto-cost","",ok?1:0,ok?"":JSON.stringify({full:[F.cost,F.staff],lite:[lc,ls]})]);}
-  for(const k in full){const [sv,pr,ep]=k.split("|");
-    let r;try{r=w.calc({sv:sv,people:"500",cost:full[k].cost,prof:pr,eps:ep,ref:ref,staff:full[k].staff,casesPer:"50",shock:"4",uc:{}});}
+  for(const k in full){const [sv,pr,ep,pd]=k.split("|");
+    let r;try{r=w.calc({sv:sv,people:"500",cost:full[k].cost,prof:pr,eps:ep,ref:ref,staff:full[k].staff,casesPer:"50",shock:"4",paid:pd,uc:{}});}
     catch(e){out.errors.push(cc+" lite calc: "+e.message);continue;}
     const F=full[k];
     const same=(a,b,tol)=>(a==null&&b==null)||(a!=null&&b!=null&&Math.abs(a-b)<=tol);
     const ok=[0,1,2].every(i=>same(Math.round(r.head[i]),F.head[i],0.5))&&same(r.bcr==null?null:+r.bcr.toFixed(2),F.bcr,0.005)
              &&same(r.addC,F.addC,1e-6*Math.max(1,Math.abs(F.addC)))&&same(r.addBudget,F.budget,1e-6*Math.max(1,Math.abs(F.budget)));
-    out.rows.push([cc,sv,pr,ep,ok?1:0,ok?"":JSON.stringify({full:F,lite:{head:r.head.map(Math.round),bcr:r.bcr,addC:r.addC,budget:r.addBudget}})]);
+    out.rows.push([cc,sv,pr,ep+(pd?" paid "+pd:""),ok?1:0,ok?"":JSON.stringify({full:F,lite:{head:r.head.map(Math.round),bcr:r.bcr,addC:r.addC,budget:r.addBudget}})]);
   }
  }
  document.getElementById("__X").textContent=JSON.stringify(out);

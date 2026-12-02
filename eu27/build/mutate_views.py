@@ -18,6 +18,12 @@ MUTANTS = [
     ("lite outcome value 1% high", "people*o.wbC,", "people*o.wbC*1.01,", "last"),
     # And the converse: the full view alone, so the check is seen to read both sides.
     ("full outcome value 1% high", "people*o.wbC,", "people*o.wbC*1.01,", "first"),
+    # Money handed out: each view forgets it on the cost side, on its own. The two views spell
+    # a blank running cost differently (null in the full tool, "" in the port), so each
+    # anchor is in one view only. The page embeds both views as JSON strings, so the port's
+    # quote marks are escaped in the page and the anchor carries the backslashes.
+    ("lite money handed out left off the cost", '\\"\\":(+cost)+paid;', '\\"\\":(+cost);'),
+    ("full money handed out left off the cost", 'null:(+cost)+paid;', 'null:(+cost);'),
 ]
 
 

@@ -49,6 +49,10 @@ def run(page_html, tag):
 
 
 def main():
+    # full_template.html is a build output and does not travel with the repository. Make it from
+    # the shipped template.html every time, so the check runs from a fresh clone and always tests
+    # what build_tool.py would embed, never a stale copy.
+    subprocess.run([sys.executable, os.path.join(HERE, "make_full_template.py")], check=True, cwd=HERE)
     tpl = io.open(os.path.join(HERE, "full_template.html"), encoding="utf-8").read()
     bad = 0
     global RESULT

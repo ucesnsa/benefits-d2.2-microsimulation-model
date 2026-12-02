@@ -66,6 +66,11 @@ def lite_data(d):
     if uk:
         work = "These are the rows, labels and values the full D2.2 tool shows for the same inputs."
         fmt = "The full D2.2 tool writes numbers the same way."
+    elif loc == "en-GB":
+        # Every block writes money the English way, as this page does, so there is nothing to
+        # warn about. The notes below are for a block that keeps a national locale.
+        work = "These are the rows, labels and values the full D2.2 provider tab shows for the same inputs."
+        fmt = "The full D2.2 provider tab writes numbers the same way."
     elif loc in LOCNAME:
         work = ("These are the rows, labels and values the full D2.2 tool shows for the same inputs. The full tool "
                 "writes money the %s way, with a point for thousands, so there the same total reads %s."

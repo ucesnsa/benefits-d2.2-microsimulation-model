@@ -73,7 +73,7 @@ To go from a mark to the evidence:
 | tab | what it reports |
 |---|---|
 | **Analyst** | Move one reform dial at a time and read the welfare, distributional, fiscal and poverty effects. Welfare is the **WEVM**, a distributionally weighted equivalent-variation measure, reported across an inequality-aversion grid ε ∈ {0, 0.5, 1, 1.5, 2}. |
-| **Provider** | Enter a catchment and a running cost and read the monetised social value-added of a service, its benefit-cost ratio, and the extra demand an unemployment shock would place on it. **Everything on this tab is per person.** A provider may enter their own unit costs, which then carry their own provenance mark. |
+| **Provider** | Enter a catchment and a running cost and read the monetised social value-added of a service, its benefit-cost ratio, and the extra demand an unemployment shock would place on it. **Everything on this tab is per person**, so a service that counts households multiplies them by the average size of the households it serves. A provider may enter their own unit costs, which then carry their own provenance mark. A service that hands out money or vouchers enters the yearly amount once, and the tool counts it on both sides: as a cost, and, weighted for who receives it, as their income. |
 | **Scenarios** | A fixed menu per country — the baseline plus 15 for the UK, the baseline plus 12 to 13 for the EU three — with fiscal, service-load and welfare lenses, and a cross-scenario comparison that re-sorts with ε. |
 
 ### What is modelled
@@ -124,9 +124,9 @@ Every check below runs from a clean copy with nothing installed but **Python 3.9
 |---|---|
 | `py -3 check_parses.py` | every Python file in the tree compiles. 106 files |
 | `py -3 check_drift.py` | each page's embedded grid matches its canonical surface, its embedded block matches its authoring file, the page with its data block masked out is byte-identical to `template.html`, the scenario figures match the surface, and every relational claim in each scenario statement is re-derived from the surface at every ε. 20 checks, 5 per tool |
-| `py -3 check_browser.py` | loads all four tools in headless Chrome and asserts the contract, including Horizon Europe Article 17 visibility. 63 assertions per country, 252 in total |
+| `py -3 check_browser.py` | loads all four tools in headless Chrome and asserts the contract, including Horizon Europe Article 17 visibility. 65 assertions per country, 260 in total |
 | `py -3 tests_negative_drift.py` | breaks 10 things on purpose and requires each to be caught |
-| `py -3 tests_negative_browser.py` | breaks 47 things on purpose and requires each to be caught, so the assertions above are load-bearing |
+| `py -3 tests_negative_browser.py` | breaks 52 things on purpose and requires each to be caught, so the assertions above are load-bearing |
 | `py -3 tests_negative_provider.py` | breaks 13 things on purpose in the unit costs and the valuation layer, driving the 7.10c and 7.10d checks in `audit_provider_params.py` that recompute every European unit cost and every converted outcome value from the origin and factor its own note states |
 | `py -3 europe/tool_machinery/refresh_blocks.py` | re-embeds each canonical surface into its country block. The only sanctioned way to update a block's `grid` key; `--check` reports staleness without changing anything |
 | `py -3 europe/tool_machinery/refresh_scenarios.py` | rebuilds the scenario menu in a country block from that country's surface |
@@ -134,7 +134,7 @@ Every check below runs from a clean copy with nothing installed but **Python 3.9
 | `py -3 europe/common/validate_grid.py <surface>` | structure, monotonicity and identities on any one of the four `dial_grid.json` |
 | `py -3 europe/common/re_emit.py verify` | folder-only provenance proof for the three EU surfaces. **Needs `numpy`** |
 | `py -3 uk/model/demo/check_fixture.py` | loads the committed **synthetic** fixture through the welfare layer and asserts it is schema-valid. **Needs `pandas`, `numpy`, `pyarrow`** |
-| `py -3 eu27/build/check_full_vs_shipped.py` | the provider tool for all EU member states, filled with the Spain, Italy, and Greece country blocks, renders exactly what each country tool's Provider tab renders. **Run `py -3 eu27/build/make_full_template.py` first**: it writes `eu27/build/full_template.html`, which this check reads and which is not committed |
+| `py -3 eu27/build/check_full_vs_shipped.py` | the provider tool for all EU member states, filled with the Spain, Italy, and Greece country blocks, renders exactly what each country tool's Provider tab renders |
 | `py -3 eu27/build/check_views.py` | in all 27 countries, the plain-language view and the full view, two separate code paths, give the same results |
 | `py -3 eu27/build/mutate_views.py` | plants defects in one view at a time and requires `check_views.py` to catch each |
 
@@ -199,32 +199,32 @@ Verified from a clean export with nothing installed but Python 3.9 and Chrome.
 |---|---|
 | `check_parses.py` | **PASS**, 106 of 106 Python files compile |
 | `check_drift.py` | **PASS**, 20 of 20 (5 per country) |
-| `check_browser.py` | **PASS**, 252 of 252 (63 per country) |
+| `check_browser.py` | **PASS**, 260 of 260 (65 per country) |
 | `validate_grid.py`, all four surfaces | **PASS**: UK 6/0/0; ES, IT, EL 5 pass 1 warn 0 fail each |
 | `re_emit.py verify`, ES / IT / EL | **ALL COUNTRIES PASS** |
 | `check_fixture.py` | **SCHEMA GUARD: ALL PASS** |
 | `tests_negative_drift.py` | **10 of 10** mutations caught |
-| `tests_negative_browser.py` | **47 of 47** mutations caught |
+| `tests_negative_browser.py` | **52 of 52** mutations caught |
 | `tests_negative_provider.py` | **13 of 13** mutations caught |
 | `check_full_vs_shipped.py` | **PASS**, 397 configurations per country, 0 differences |
-| `check_views.py` | **PASS**, 2,079 of 2,079 |
-| `mutate_views.py` | **5 of 5** mutations caught |
+| `check_views.py` | **PASS**, 2,673 of 2,673 |
+| `mutate_views.py` | **7 of 7** mutations caught |
 
 The three mutation suites exist because a passing check proves nothing unless it can fail. Each
 mutation breaks exactly one thing an assertion claims to protect, and the suite passes only
 when that assertion fails on the mutated page.
 
 Masked-block sha256, the proof all four pages are one template:
-`f60bf3c2c05fa4d7e57346eecffdfffd07ebee6d1df278d2132850ff4655afe7`
+`88031b09c6c66fc72e98c379358793c5fe9c1ef1bea2d00b0618072ecc9f9d72`
 
 The five tools:
 
 ```
-198b7056ea606796e477b5334b0483495b07f5a397f8159a75fb534e0767b1a6  uk/tools/dial_tool_uk.html
-6eadc39fc22388d99cc6afed4793d5792f35073e4a4a123bbce917fbd1741fdf  europe/Spain/tools/dial_tool_spain.html
-a65c62ed15f0b6781e2fb776c8106988d0063054fef306716468223ae77979b4  europe/Italy/tools/dial_tool_italy.html
-9b908442a201dbda37352a5427dbc6265904cf82b20b802d2a56b92de12f4e49  europe/Greece/tools/dial_tool_greece.html
-a675aeac3a242b019303a7dbf57b9b53d56aae72cc879146511df024ee404fdf  eu27/BENEFITS_Provider_Tool_EU27_v2.html
+8304d53ebf65cb32bd80308d5d1a0dc04d1822b7e0d6875c4729b96a834b9274  uk/tools/dial_tool_uk.html
+5b79e6042386f36087072a25d2be0107f892c05890dd08f73c9b7277e5e84685  europe/Spain/tools/dial_tool_spain.html
+29a261adff813bf7747dd935679b58f376b40ec9a8338ec15e616c188365528f  europe/Italy/tools/dial_tool_italy.html
+20ee534af968a96e096e3a99c41a1a97062519bfe5f6a7a11f627be474585d31  europe/Greece/tools/dial_tool_greece.html
+55c952740ba18f2fdb98091fdff896775df67af4a55066f0ca81878ccc99cc24  eu27/BENEFITS_Provider_Tool_EU27_v2.html
 ```
 
 The three `eu27` rows run the provider tool for all EU member states; their counts are read

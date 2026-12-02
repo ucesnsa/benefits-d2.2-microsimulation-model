@@ -197,8 +197,8 @@ CASES = [
      "the UK floor is left at 2023-24 prices"),
     # ---- An entered value must reach the figures ----
     ("user_unit_cost_changes_the_downstream_figure", ES,
-     'const addBudget=unmetC*uCost;',
-     'const addBudget=unmetC*s.unitCost;',
+     'const addBudget=unmetC*(uCost+paidPer);',
+     'const addBudget=unmetC*(s.unitCost+paidPer);',
      "the entered cost is accepted and then ignored downstream, which is the worst of both"),
     ("user_unit_cost_changes_the_downstream_figure", UK,
      'else COST_OVERRIDE[s.name]=v;',
@@ -245,6 +245,31 @@ CASES = [
      'setCostField();\n  if(window.__encodeState)window.__encodeState();}',
      "reset restores the field but not the figures under it, so the panel shows the "
      "default price against a total still computed from the override"),
+    # ---- Money handed out. Three mutations on the arithmetic, one per half: the cost
+    # side, the value side, and the budget for the extra people. Then two on what travels
+    # with it: the mark and the shared link.
+    ("money_handed_out_counts_on_both_sides", ES,
+     'const costAll=cost===""?null:(+cost)+paid;',
+     'const costAll=cost===""?null:(+cost);',
+     "the money is valued as income but not counted as a cost, so a transfer looks like "
+     "pure gain"),
+    ("money_handed_out_counts_on_both_sides", UK,
+     'const cashfloor=paid>0?paid*kappa:people*pbW,',
+     'const cashfloor=paid>0?paid*kappa+people*pbW:people*pbW,',
+     "the money is added on top of the modelled income effect, so income is counted twice"),
+    ("money_handed_out_counts_on_both_sides", IT,
+     'const addBudget=unmetC*(uCost+paidPer);',
+     'const addBudget=unmetC*uCost;',
+     "the extra people a rise in unemployment brings are priced without the money they "
+     "would be handed"),
+    ("money_handed_out_is_marked_exported_and_shared", ES,
+     'pd:val("p-paid"),uc:COST_OVERRIDE},',
+     'uc:COST_OVERRIDE},',
+     "a shared link drops the money handed out, so the recipient sees a different ratio"),
+    ("money_handed_out_is_marked_exported_and_shared", UK,
+     "const pdMk=paid>0?'<sup class=\"mark usermark\" title=\"rests on money handed out that you entered\">&dagger;</sup>':\"\";",
+     'const pdMk="";',
+     "figures resting on the provider's own money carry no mark, so they read as ours"),
     # ---- The BCR at a zero running cost. Two mutations, because the row and the
     # funding-case sentence read the same variable and either could lose the guard on its
     # own. The second is the worse of the two: the panel reads n/a while the sentence a

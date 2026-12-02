@@ -77,9 +77,9 @@ function page(cc,view){
   var C=BLOCKS[cc];
   if(view==="full")return TPL_FULL.replace("__COUNTRY_JSON__",esc(JSON.stringify(C)));
   return TPL_LITE.split("@@COUNTRY_NAME@@").join(C.name).replace("@@DATA@@",esc(JSON.stringify(LITE_D[cc])));}
-/* The two views name the same ten inputs differently. Carry them across a switch so that
+/* The two views name the same eleven inputs differently. Carry them across a switch so that
    changing view never loses what the user entered. */
-var MAP=[["p-serv","f-svc"],["p-people","f-people"],["p-prof","f-prof"],["p-cost","f-cost"],["p-eps","f-eps"],
+var MAP=[["p-serv","f-svc"],["p-people","f-people"],["p-prof","f-prof"],["p-cost","f-cost"],["p-paid","f-paid"],["p-eps","f-eps"],
          ["p-ref","f-ref"],["p-shock","f-shock"],["p-staff","f-staff"],["p-casesper","f-casesper"],["p-unitcost","f-unitcost"]];
 function readInputs(){
   var f=$("view"),d;try{d=f.contentDocument;}catch(e){return null;}if(!d)return null;
@@ -104,8 +104,12 @@ function show(cc,view,keep){
   $("v-lite").setAttribute("aria-pressed",view==="lite");$("v-full").setAttribute("aria-pressed",view==="full");
   $("cc").value=cc;status();
   var f=$("view");
+  /* The observer resizes the frame on the next animation frame, not inside its own callback:
+     resizing the frame changes the layout it observes, and doing so in the callback makes the
+     browser report a ResizeObserver loop as an error inside the view. */
   f.onload=function(){writeInputs(carry);fit();
-    try{var ro=new f.contentWindow.ResizeObserver(fit);ro.observe(f.contentDocument.documentElement);}catch(e){}};
+    try{var ro=new f.contentWindow.ResizeObserver(function(){requestAnimationFrame(fit);});
+      ro.observe(f.contentDocument.documentElement);}catch(e){}};
   f.srcdoc=page(cc,view);
   try{history.replaceState(null,"","#"+cc+"-"+view);}catch(e){}}
 (function(){

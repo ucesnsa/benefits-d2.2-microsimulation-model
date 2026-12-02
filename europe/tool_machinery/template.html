@@ -193,9 +193,10 @@ footer.brandfoot{padding:18px 10%;border-top:2px solid var(--line);background:va
   <section id="provider" role="tabpanel" aria-labelledby="tab-provider" hidden>
     <div class="controls">
       <div><label for="p-serv">Service type</label><select id="p-serv"></select></div>
-      <div><label for="p-people">People served / year<span class="rowgloss">individual people, not households. Every figure in this panel is per person</span></label><input id="p-people" type="number" min="0" value="500"></div>
+      <div><label for="p-people">People served / year<span class="rowgloss">individual people, not households: if you count households, multiply them by the average size of the households you serve. Every figure in this panel is per person</span></label><input id="p-people" type="number" min="0" value="500"></div>
       <div><label for="p-prof">Targeting profile</label><select id="p-prof"><option>Lowest incomes (deciles 1-3)</option><option>Low-to-middle (deciles 4-6)</option><option>Broad mix (all deciles)</option></select></div>
-      <div><label for="p-cost">Annual running cost (<span class="cursym"></span>, optional)<span class="rowgloss">the denominator of the benefit-cost ratio below. Filled in as people served &times; the unit cost below until you enter your own</span></label><input id="p-cost" type="number" min="0" value=""></div>
+      <div><label for="p-cost">Annual running cost (<span class="cursym"></span>, optional)<span class="rowgloss">the denominator of the benefit-cost ratio below. Filled in as people served &times; the unit cost below until you enter your own. Leave out money or vouchers handed out: they have their own field</span></label><input id="p-cost" type="number" min="0" value=""></div>
+      <div><label for="p-paid">Money or vouchers handed out (<span class="cursym"></span> / year, optional)<span class="rowgloss">cash, prepaid cards, vouchers, food, or bills paid for the people you help, at face value. Counted on both sides: added to the running cost under the ratio, and valued as their income, weighted for who gets it, in place of the modelled income effect</span></label><input id="p-paid" type="number" min="0" value=""></div>
       <div><label for="p-eps">&epsilon;</label><select id="p-eps"><option>0</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select></div>
       <div><label for="p-shock">Unemployment shock (pp, 0&ndash;10)</label><input id="p-shock" type="number" min="0" max="10" step="0.1" value="4"></div>
       <div><label for="p-staff">Caseworkers (number of staff)</label><input id="p-staff" type="number" min="0" value="12"></div>
@@ -521,6 +522,14 @@ function costLedger(){var out=[];
   DATA.services.forEach(function(x){
     out.push(x.name+" "+fmtGBP(unitCostOf(x))+(costOverridden(x)?" [entered]":" [default]"));});
   return out.join("; ");}
+/* Money or vouchers the service hands to the people it helps: cash, prepaid cards, vouchers,
+   food, or bills paid, at face value. A transfer is counted on both sides. It is a cost to the
+   service, so it joins the running cost under the ratio. It is income to the people who get it,
+   so it is valued as the service's income effect, with the same weight for who gets it that the
+   modelled income effect carries, and in its place, so that income is not counted twice. Blank,
+   zero, or anything that is not a number means none was entered, and every figure is as before. */
+function paidOf(){var el=$("#p-paid");if(!el)return 0;var raw=String(el.value).trim(),v=parseFloat(raw);
+  return (raw!==""&&isFinite(v)&&v>0)?v:0;}
 function renderProvider(){
   autoCost();
   const s=svc(),people=+$("#p-people").value||0,prof=$("#p-prof").value,cost=$("#p-cost").value,pe=parseFloat($("#p-eps").value),ref=$("#p-ref").value;
@@ -533,7 +542,9 @@ function renderProvider(){
      and is invariant. */
   const pbW=bandWt*10/(k*UNITS_M*HH_SIZE)*PROV_UPRATE,pbU=bandUnwt*10/(k*UNITS_M*HH_SIZE)*PROV_UPRATE,kappa=pbU!==0?pbW/pbU:1;
   const o=DATA.outcomes[s.name]||{convL:0,convC:0,convH:0,wbL:0,wbC:0,wbH:0,sensC:0,rows:[]};
-  const cashfloor=people*pbW,engineInc=people*pbU;
+  const paid=paidOf(),paidPer=(paid>0&&people>0)?paid/people:0;
+  const cashfloor=paid>0?paid*kappa:people*pbW,engineInc=paid>0?paid:people*pbU;
+  const pdMk=paid>0?'<sup class="mark usermark" title="rests on money handed out that you entered">&dagger;</sup>':"";
   const conv=[people*o.convL,people*o.convC,people*o.convH],wbo=[people*o.wbL,people*o.wbC,people*o.wbH];
   const head=[cashfloor+conv[0]*kappa+wbo[0],cashfloor+conv[1]*kappa+wbo[1],cashfloor+conv[2]*kappa+wbo[2]];
   const mono=[engineInc+conv[0]+wbo[0],engineInc+conv[1]+wbo[1],engineInc+conv[2]+wbo[2]];
@@ -542,7 +553,8 @@ function renderProvider(){
      then reaches the BCR row and the middle of the funding-case sentence a provider pastes
      into a bid. Anything that does not divide to a finite number reads n/a, exactly as the
      blank field does. */
-  const bcrRaw=cost===""?null:head[1]/(+cost);
+  const costAll=cost===""?null:(+cost)+paid;
+  const bcrRaw=costAll==null?null:head[1]/costAll;
   const bcr=(bcrRaw!=null&&isFinite(bcrRaw))?bcrRaw:null,sens=people*o.sensC;
   const b3=a=>fmtGBP(a[0])+" / "+fmtGBP(a[1])+" / "+fmtGBP(a[2]);
   // D8: grades computed from the inputs each figure rests on.
@@ -556,17 +568,20 @@ function renderProvider(){
   var gOut=gradeOf(outcomeClasses(s.name)), gSvc=gradeOf(svcClasses(s)),
       gHead=gradeOf(outcomeClasses(s.name)),   // the value headline does not use staff ratios, elasticities or unit costs
       gDem=gradeOf(demandClasses(s)),          // extra demand, unmet demand, extra caseworkers
-      budCls=budgetClasses(s),                 // those plus the unit cost, as CLASSES
+      budCls=budgetClasses(s).concat(paid>0?["user_supplied"]:[]),  // those plus the unit cost, and any money handed out, as CLASSES
       gBud=gradeOf(budCls);                    // and as a grade
-  $("#p-value").innerHTML='<div class="row"><span>Cash-equivalent floor<span class="rowgloss">the income effect alone, weighted for who gets it; a conservative lower bound</span></span><span class="v">'+fmtGBP(cashfloor)+'</span></div>'+
-    '<div class="row"><span>Engine income (unweighted)<span class="rowgloss">the same income effect counted pound-for-pound, before any distributional weighting</span></span><span class="v">'+fmtGBP(engineInc)+'</span></div>'+
+  $("#p-value").innerHTML='<div class="row"><span>Cash-equivalent floor<span class="rowgloss">'+(paid>0?'the money handed out, weighted for who gets it, in place of the modelled income effect':'the income effect alone, weighted for who gets it; a conservative lower bound')+'</span></span><span class="v">'+fmtGBP(cashfloor)+pdMk+'</span></div>'+
+    (paid>0?'<div class="row"><span>Money handed out (unweighted)<span class="rowgloss">the same money counted at face value, before any distributional weighting</span></span><span class="v">'+fmtGBP(engineInc)+pdMk+'</span></div>':
+    '<div class="row"><span>Engine income (unweighted)<span class="rowgloss">the same income effect counted pound-for-pound, before any distributional weighting</span></span><span class="v">'+fmtGBP(engineInc)+'</span></div>')+
     '<div class="row"><span>Conventional outcomes L/C/H<span class="rowgloss">outcomes valued from published unit costs (for example a prevented eviction); low / central / high</span>'+mk(gOut)+'</span><span class="v">'+b3(conv)+'</span></div>'+
     '<div class="row"><span>WELLBY outcomes L/C/H<span class="rowgloss">wellbeing gains valued on the WELLBY spine, '+SPINE.label+'; one point of life satisfaction for a year; low / central / high</span>'+mk(gOut)+'</span><span class="v">'+b3(wbo)+'</span></div>'+
-    '<div class="row"><span>Monetised total L/C/H'+mk(gOut)+'<span class="rowgloss">income plus all outcomes, before distributional weighting</span></span><span class="v">'+b3(mono)+'</span></div>'+
-    '<div class="row"><span><b>Welfare-weighted HEADLINE L/C/H</b>'+mk(gHead)+'<span class="rowgloss">the headline: cash floor plus outcomes, distributionally weighted; quote the low-to-high band</span></span><span class="v headline" style="font-size:16px">'+b3(head)+'</span></div>'+
-    '<div class="row"><span><b>Benefit-cost ratio (BCR)</b>'+mk(gHead)+'<span class="rowgloss">social value per '+CUR+'1 spent; above 1 means the value exceeds the running cost</span></span><span class="v">'+(bcr==null?"n/a":bcr.toFixed(2))+'</span></div>'+
+    '<div class="row"><span>Monetised total L/C/H'+mk(gOut)+'<span class="rowgloss">income plus all outcomes, before distributional weighting</span></span><span class="v">'+b3(mono)+pdMk+'</span></div>'+
+    '<div class="row"><span><b>Welfare-weighted HEADLINE L/C/H</b>'+mk(gHead)+'<span class="rowgloss">the headline: cash floor plus outcomes, distributionally weighted; quote the low-to-high band</span></span><span class="v headline" style="font-size:16px">'+b3(head)+pdMk+'</span></div>'+
+    (paid>0?'<div class="row" data-costall="'+(costAll==null?"":costAll)+'"><span>Cost the ratio divides by<span class="rowgloss">the running cost plus the money handed out</span></span><span class="v">'+(costAll==null?"n/a":fmtGBP(costAll))+pdMk+'</span></div>':'')+
+    '<div class="row"><span><b>Benefit-cost ratio (BCR)</b>'+mk(gHead)+'<span class="rowgloss">social value per '+CUR+'1 spent; above 1 means the value exceeds the running cost'+(paid>0?' plus the money handed out':'')+'</span></span><span class="v">'+(bcr==null?"n/a":bcr.toFixed(2))+pdMk+'</span></div>'+
     (sens>0?'<div class="row"><span>[sensitivity] not added</span><span class="v">'+fmtGBP(sens)+'</span></div>':'')+LEGEND;
-  $("#p-method").innerHTML="Headline = cash floor (engine income, welfare-weighted) + CONVENTIONAL outcomes × welfare weight + WELLBY outcomes (weight 1). Green Book + WELLBY, on a spine of "+SPINE.label+"; each outcome valued once; engine income excluded from the outcomes sum. Benefit-transfer of published effect sizes onto the described caseload.";
+  $("#p-method").innerHTML="Headline = cash floor (engine income, welfare-weighted) + CONVENTIONAL outcomes × welfare weight + WELLBY outcomes (weight 1). Green Book + WELLBY, on a spine of "+SPINE.label+"; each outcome valued once; engine income excluded from the outcomes sum. Benefit-transfer of published effect sizes onto the described caseload."
+    +(paid>0?" Money handed out takes the place of the engine income in the cash floor, at face value and with the same welfare weight, and is added to the running cost under the ratio, so a transfer counts on both sides.":"");
   /* ==== THE TWO STATEMENTS THIS PANEL MAKES ABOUT ITSELF ==========================
      Two, and they replace what was here rather than adding to it. The first is about the
      unit, and it has to be stated in one place for both fields, because a catchment in
@@ -600,8 +615,10 @@ function renderProvider(){
       +'measured in '+UNITN_ONE+'s, and are converted at this country&rsquo;s own average of '
       +HH_SIZE.toFixed(2)+' people per '+UNITN_ONE+', read from the surface rather than '
       +'assumed. A few services are naturally household-based, food aid and housing support '
-      +'especially, and you may hold a cost per household for them: this tool offers one unit '
-      +'rather than two, so divide by your own average household size before entering it.'
+      +'especially, and you may count households or hold a cost per household for them. This '
+      +'tool offers one unit rather than two, so use the average size of the households you '
+      +'serve: multiply a count of households by it, divide a cost per household by it, and '
+      +'convert cases per caseworker the same way.'
       /* 2. the defaults, as an invitation */
       +'<br><br><b>The unit costs we ship are estimates, and yours are better.</b> '
       +mix.charAt(0).toUpperCase()+mix.slice(1)
@@ -656,7 +673,9 @@ function renderProvider(){
   const addStaff=casesPer>0?Math.ceil(unmetC/casesPer):0;
   // The unit cost in force: the provider's own where they entered one, ours otherwise.
   const uCost=unitCostOf(s), uOwn=costOverridden(s);
-  const addBudget=unmetC*uCost;                                      // extra running cost to close the gap (£/yr)
+  // extra cost to close the gap (£/yr): the unit cost, plus the money handed out to each
+  // person at the provider's current rate, because the extra people would receive it too
+  const addBudget=unmetC*(uCost+paidPer);
   const rangeNote = raw>I.du5 ? "above the modelled 5pp point, linearly extrapolated"
                   : (raw>0 && raw<I.du3 ? "below the modelled 3pp point, scaled down from zero"
                   : (raw<=0 ? "no shock entered" : "within the modelled 3 to 5pp range"));
@@ -736,7 +755,8 @@ function renderProvider(){
     '<div class="row" data-unitcost="'+uCost+'" data-budget="'+addBudget+'" data-unitcost-source="'+(uOwn?"user":"default")+'">'
       +'<span>Extra running cost to close the central gap'
       +'<span class="rowgloss">the gap above, priced at '+fmtGBP(uCost)+' per person, which is '
-      +(uOwn?'<b>the figure you entered</b>':'our shipped estimate for this service')+'</span></span>'
+      +(uOwn?'<b>the figure you entered</b>':'our shipped estimate for this service')
+      +(paidPer>0?', plus '+fmtGBP(paidPer)+' per person of the money you hand out':'')+'</span></span>'
       +'<span class="v">'+fmtGBP(addBudget)+oorMk+mk(gBud)+userMk(budCls)+'</span></div>'+
     '<div class="row"><span>RAG status</span><span class="v rag-'+rag[0]+'">'+rag[1]+'</span></div>'+LEGEND+
     '<p class="note">How to read this: enter your caseworkers and the cases each handles per year; capacity is the two multiplied (for example 10 caseworkers at 50 cases each is 500 cases/year). Green (OK) means capacity covers projected demand; amber or red means it does not, and the gap is the unmet demand. This is a national-shock effect scaled to your catchment, not a local forecast; the low/central/high bands are evidence-informed estimates.</p>'
@@ -780,10 +800,11 @@ function renderProvider(){
       +(costOverridden(s)?("ENTERED BY THE USER (our shipped default was "+fmtGBP(s.unitCost)+")")
                          :"the shipped default")+"\n"
     +"All unit costs in this configuration: "+costLedger()+"\n"
+    +"Money or vouchers handed out: "+(paid>0?fmtGBP(paid)+" a year, ENTERED BY THE USER; valued at face value with the welfare weight in place of the engine income, and added to the running cost under the ratio":"none entered")+"\n"
     +"Provenance marks: unmarked = national source or derived from one; * = borrowed with a stated adjustment; ** = borrowed without adjustment, or an assumption; † = rests on a unit cost the user entered, which carries neither our star nor our unmarked grade. Marks take the worst grade of the inputs behind the figure.\n"
     +"Cite as: BENEFITS (Horizon Europe grant agreement 101179032), Deliverable D2.2 microsimulation valuation tool, "+COUNTRY.name+" edition. Figures are model output, not official statistics.\n"
     +"Configuration: "+location.href+"\n";
-  $("#p-funding").value="Serving "+people.toLocaleString(LOC)+" people per year, mainly "+prof.toLowerCase()+", this "+s.name+" service generates an estimated social value of "+fmtGBP(head[0])+" to "+fmtGBP(head[2])+" a year (central "+fmtGBP(head[1])+")"+(bcr==null?"":", a benefit-cost ratio of "+bcr.toFixed(2)+" (social value per "+CUR+"1 spent)")+". The cash-equivalent floor (the income effect alone, with gains to poorer households weighted more heavily) is "+fmtGBP(cashfloor)+"; the headline adds the service's wider outcomes, valued using HM Treasury Green Book methods and the WELLBY approach, on a spine of "+SPINE.label+" for one point of life satisfaction for one year. These figures transfer published effect sizes onto this caseload, so quote the low-to-high range, not the central figure alone. Under an unemployment rise of "+raw.toFixed(1)+"pp, projected extra demand on this service is about "+n0(addL)+" to "+n0(addH)+" cases a year (central "+n0(addC)+"), "+dmd+".";
+  $("#p-funding").value="Serving "+people.toLocaleString(LOC)+" people per year, mainly "+prof.toLowerCase()+", this "+s.name+" service generates an estimated social value of "+fmtGBP(head[0])+" to "+fmtGBP(head[2])+" a year (central "+fmtGBP(head[1])+")"+(bcr==null?"":", a benefit-cost ratio of "+bcr.toFixed(2)+" (social value per "+CUR+"1 spent"+(paid>0?", counting the "+fmtGBP(paid)+" handed out as part of the cost":"")+")")+". The cash-equivalent floor ("+(paid>0?"the money handed out, in place of the modelled income effect":"the income effect alone")+", with gains to poorer households weighted more heavily) is "+fmtGBP(cashfloor)+"; the headline adds the service's wider outcomes, valued using HM Treasury Green Book methods and the WELLBY approach, on a spine of "+SPINE.label+" for one point of life satisfaction for one year. These figures transfer published effect sizes onto this caseload, so quote the low-to-high range, not the central figure alone. Under an unemployment rise of "+raw.toFixed(1)+"pp, projected extra demand on this service is about "+n0(addL)+" to "+n0(addH)+" cases a year (central "+n0(addC)+"), "+dmd+".";
   renderProvExtras(s);
   logSimulation("provider",s.name);
 }
@@ -1008,7 +1029,7 @@ var LEGEND='<p class="legend"><b>Provenance.</b> A figure with no mark rests onl
   +'or on values derived from them. A single star means one of its inputs was borrowed from another country '
   +'with a stated adjustment. A double star means an input was borrowed without adjustment, or is an '
   +'assumption. A figure takes the worst grade of the inputs behind it. '
-  +'A <b>&dagger;</b> means the figure rests on a unit cost <b>you</b> entered rather than one of ours; '
+  +'A <b>&dagger;</b> means the figure rests on a figure <b>you</b> entered, a unit cost or money handed out, rather than one of ours; '
   +'it is neither of the above, and it does not inherit the mark our default carried.</p>';
 
 /* ==== Population basis: what every derived figure covers. One source, read from the
@@ -1386,7 +1407,7 @@ function init(){
      running cost as theirs before the render that follows it could overwrite it. */
   $("#p-cost").addEventListener("input",function(){COST_TOUCHED=true;});
   const pr=$("#p-ref");DATA.sc15.forEach(s=>{const o=document.createElement("option");o.value=s;o.textContent=lbl(s);pr.appendChild(o);});pr.value=COUNTRY.reference_default||DATA.sc15[0];
-  ["#p-serv","#p-people","#p-prof","#p-cost","#p-eps","#p-shock","#p-staff","#p-casesper","#p-ref"].forEach(id=>{$(id).addEventListener("input",renderProvider);$(id).addEventListener("change",renderProvider);});
+  ["#p-serv","#p-people","#p-prof","#p-cost","#p-paid","#p-eps","#p-shock","#p-staff","#p-casesper","#p-ref"].forEach(id=>{$(id).addEventListener("input",renderProvider);$(id).addEventListener("change",renderProvider);});
   /* The cost field shows the SELECTED service's cost, so changing service refills it
      from that service's own value: whichever the user entered for it, or ours. It is
      wired before renderProvider below so the field is never blank on first paint. */
@@ -1415,7 +1436,7 @@ function currentState(){
              link is still part of what they saw. */
           p:{sv:val("p-serv"),pe:val("p-people"),co:val("p-cost"),pr:val("p-prof"),
              ep:val("p-eps"),rf:val("p-ref"),st:val("p-staff"),cp:val("p-casesper"),sh:val("p-shock"),
-             uc:COST_OVERRIDE},
+             pd:val("p-paid"),uc:COST_OVERRIDE},
           s:val("s-scen")};}
 function applyState(st){
   if(!st)return;
@@ -1429,6 +1450,8 @@ function applyState(st){
     if(st.p){var set=function(i,v){var e=document.getElementById(i);if(e&&v!=null){e.value=v;}};
       set("p-serv",st.p.sv);set("p-people",st.p.pe);set("p-cost",st.p.co);set("p-prof",st.p.pr);
       set("p-eps",st.p.ep);set("p-ref",st.p.rf);set("p-staff",st.p.st);set("p-casesper",st.p.cp);set("p-shock",st.p.sh);
+      /* A link made before this field existed carries no pd: it means nothing was handed out. */
+      set("p-paid",st.p.pd==null?"":st.p.pd);
       /* Restore the overrides before rendering, and take only numbers for services this
          block actually has: a link from another country tool must not inject a service. */
       COST_OVERRIDE={};
