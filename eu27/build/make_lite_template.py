@@ -97,6 +97,15 @@ sub('"Lowest incomes (deciles 1-3)":"Lowest incomes (poorest 30%)"',
     '"Lowest incomes (deciles 1-3)":"The 30% with the lowest incomes"')
 sub('divide your household cost by your average household size first.',
     'divide your household cost by the average size of the households you serve first.')
+sub('<p>Five things you already know. Everything else', '<p>Have these ready before you start. Everything else')
+sub('A gain to a poorer household counts for more than the same gain to a richer one', 'A gain to a low-income household counts for more than the same gain to a higher-income one')
+sub('and gains to poorer people count for more.</div>', 'and gains to people on low incomes count for more.</div>')
+sub('<b class="t">Extra weight for poorer households</b>', '<b class="t">Extra weight for low-income households</b>')
+sub('1 gain counts when it goes to someone poorer.', '1 gain counts when it goes to someone on a low income.')
+sub('the stronger settings count gains to poorer people for more.', 'the stronger settings count gains to people on low incomes for more.')
+sub('<td>Extra weight for poorer households</td>', '<td>Extra weight for low-income households</td>')
+sub('<label for="f-eps">Extra weight for poorer households</label>', '<label for="f-eps">Extra weight for low-income households</label>')
+sub('<small>before the extra weight for poorer households</small>', '<small>before the extra weight for low-income households</small>')
 # Money or vouchers handed out, exactly as the full tool counts them: on both sides. The amount
 # joins the running cost under the ratio, and it takes the place of the borrowed income pattern
 # in the extra income, at face value times the same weight for who gets it. The extra people a
